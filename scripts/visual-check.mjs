@@ -942,7 +942,7 @@ try {
   // 8. Animals: they live in the world, can be petted, and follow
   // =====================================================================
   if (wanted("animals")) {
-    const wild = await openPage("animals", pageUrl(2026));
+    const wild = await openPage("animals", pageUrl(2026), { width: 640, height: 360 });
     await waitForWorld(wild, 40);
     const populated = await until(
       wild,
@@ -1008,14 +1008,20 @@ try {
       `floor ${floorBefore} -> ${floorAfter}`,
     );
 
-    // Step back three blocks: the rabbit comes along.
+    // Step back three blocks: the rabbit comes along. That takes about
+    // two dozen frames, which a CI runner may draw at one a second.
     await wild.evaluate((s) => {
       window.__mc.teleport(s.x + 0.5, s.y + 1, s.z + 3.5, 0, -0.4);
     }, spot);
-    const followed = await until(wild, () => {
-      const rabbit = window.__mc.creatures().find((c) => c.species === "rabbit");
-      return rabbit !== undefined && rabbit.mood === "follow" && rabbit.distance < 3.2;
-    });
+    const followed = await until(
+      wild,
+      () => {
+        const rabbit = window.__mc.creatures().find((c) => c.species === "rabbit");
+        return rabbit !== undefined && rabbit.mood === "follow" && rabbit.distance < 3.2;
+      },
+      undefined,
+      90_000,
+    );
     report("a petted animal follows the player", followed);
     await wild.close();
 
