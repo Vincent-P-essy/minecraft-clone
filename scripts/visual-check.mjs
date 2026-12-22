@@ -122,6 +122,16 @@ async function until(page, predicate, arg, timeout = 25_000) {
     .catch(() => false);
 }
 
+/** Aiming starts from the camera of the last frame drawn, so after turning
+ * the view a check has to wait for frames, not for milliseconds. */
+const nextFrames = (page) =>
+  page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        window.requestAnimationFrame(() => window.requestAnimationFrame(() => resolve(undefined)));
+      }),
+  );
+
 /** Two quick presses of jump, sent back to back: waiting for the page to
  * acknowledge each one would stretch them apart when frames are slow. */
 async function doubleTapJump(page) {
@@ -226,7 +236,7 @@ try {
         },
         [yawPixels, pitchPixels],
       );
-      await sleep(500);
+      await nextFrames(p);
     };
 
     if (locked) {
