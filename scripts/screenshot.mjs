@@ -85,6 +85,51 @@ function buildCabin() {
   m.teleport(ox + 9.5, g + 4.2, oz + 15.5, 0.42, -0.16);
 }
 
+/** Runs in the page: finds a level clearing with trees behind it and parks
+ * the camera at its edge, looking north. */
+function findClearing() {
+  const m = window.__mc;
+  for (let skip = 0; skip < 400; skip += 3) {
+    const s = m.locate(4, skip);
+    if (!s) break;
+    let low = Infinity;
+    let high = 0;
+    for (let x = -6; x <= 6; x += 2) {
+      for (let z = -9; z <= 1; z += 2) {
+        const g = m.groundAt(s.x + x, s.z + z);
+        low = Math.min(low, g);
+        high = Math.max(high, g);
+      }
+    }
+    if (high - low > 1 || low < 51) continue;
+    m.teleport(s.x + 0.5, high + 0.6, s.z + 0.5, 0, -0.17);
+    return true;
+  }
+  return false;
+}
+
+/** Runs in the page, once the clearing is loaded: trims the undergrowth in
+ * front of the camera and places the animals (offsets from the camera). */
+function inviteAnimals({ cast, lanterns = [] }) {
+  const m = window.__mc;
+  const p = m.position();
+  const x = Math.floor(p.x);
+  const z = Math.floor(p.z);
+  for (let dx = -5; dx <= 5; dx++) {
+    for (let dz = -7; dz <= 1; dz++) {
+      const g = m.groundAt(x + dx, z + dz);
+      for (let y = 1; y <= 9; y++) m.setBlock(x + dx, g + y, z + dz, 0);
+      if ((dx * 7 + dz * 13) % 11 === 0) m.setBlock(x + dx, g + 1, z + dz, 12);
+    }
+  }
+  for (const [dx, dz] of lanterns) m.setBlock(x + dx, m.groundAt(x + dx, z + dz) + 1, z + dz, 18);
+  m.clearCreatures();
+  for (const [species, dx, dz, facing] of cast) {
+    m.addCreature(species, x + 0.5 + dx, z + 0.5 + dz, facing);
+  }
+  document.querySelector("#app").classList.add("hud-hidden");
+}
+
 /** Runs in the page: finds a lumen crystal deep underground with open cave
  * beside it and stands the camera a few blocks back, looking at it. */
 function findCrystalCave() {
@@ -130,6 +175,32 @@ function findCrystalCave() {
 const SCENES = [
   { name: "hero-dusk", time: 0.6, stage: buildCabin },
   { name: "night-lanterns", time: 0.8, stage: buildCabin },
+  {
+    name: "animals",
+    time: 0.13,
+    stage: findClearing,
+    cast: [
+      ["deer", -1.6, -5, 2.5],
+      ["deer", 0.6, -6.2, -2.3],
+      ["rabbit", -0.7, -2.6, 2.9],
+      ["rabbit", 0.3, -3.1, -2.5],
+      ["fox", 1.9, -3.6, 2.7],
+      ["duck", -2.3, -3.2, -2.6],
+      ["tortoise", 1.4, -2.3, 2.4],
+    ],
+  },
+  {
+    name: "lumi-night",
+    time: 0.8,
+    stage: findClearing,
+    lanterns: [[3, -5]],
+    cast: [
+      ["lumi", -1, -2.8, 2.8],
+      ["lumi", 0.6, -2.4, -2.9],
+      ["lumi", 1.4, -4.2, 2.6],
+      ["lumi", -2.4, -4.6, -2.6],
+    ],
+  },
   { name: "vista", time: 0.2, at: { x: 0.5, y: 80, z: 0.5, yaw: 0.6, pitch: -0.25 } },
   { name: "forest", time: 0.22, biome: 3, lift: 2, yaw: 0.5, pitch: -0.08 },
   { name: "sunset-shore", time: 0.575, biome: 1, skip: 2, lift: 4, yaw: 1.57, pitch: -0.02 },
@@ -220,6 +291,7 @@ try {
       await page.evaluate(scene.stage);
       await settle(page);
     }
+    if (scene.cast) await page.evaluate(inviteAnimals, scene);
     if (scene.play) {
       await page.click("#play-button");
       await sleep(1500);

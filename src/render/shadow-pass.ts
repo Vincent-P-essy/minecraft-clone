@@ -3,6 +3,9 @@ import * as THREE from "three";
 /** Layer that shadow casters live on, so the light's camera sees the
  * terrain and nothing else (no sky, no water, no particles). */
 export const SHADOW_LAYER = 1;
+/** Casters that bring their own depth material (the animals), drawn into
+ * the same map right after the terrain. */
+export const ACTOR_SHADOW_LAYER = 2;
 
 /** One orthographic shadow map that follows the player. The map is
  * snapped to its own texel grid in light space, so walking doesn't make
@@ -96,7 +99,14 @@ export class ShadowPass {
     scene.overrideMaterial = depthMaterial;
     renderer.setRenderTarget(this.target);
     renderer.clear();
+    this.camera.layers.set(SHADOW_LAYER);
     renderer.render(scene, this.camera);
+    scene.overrideMaterial = null;
+    const autoClear = renderer.autoClear;
+    renderer.autoClear = false;
+    this.camera.layers.set(ACTOR_SHADOW_LAYER);
+    renderer.render(scene, this.camera);
+    renderer.autoClear = autoClear;
     scene.overrideMaterial = previousOverride;
   }
 

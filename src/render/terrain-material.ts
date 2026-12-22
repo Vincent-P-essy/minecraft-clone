@@ -22,7 +22,7 @@ export interface MaterialOptions {
   readonly shadows: boolean;
 }
 
-function definesFor(options: MaterialOptions): Record<string, string> {
+export function definesFor(options: MaterialOptions): Record<string, string> {
   const defines: Record<string, string> = {};
   if (options.direct) defines.DIRECT_OUTPUT = "";
   if (options.shadows) defines.USE_SHADOWS = "";
@@ -59,7 +59,7 @@ const TERRAIN_VERTEX = /* glsl */ `
   }
 `;
 
-const SHADOW_SAMPLING = /* glsl */ `
+export const SHADOW_SAMPLING = /* glsl */ `
   #ifdef USE_SHADOWS
     uniform highp sampler2DShadow uShadowMap;
     uniform mat4 uShadowMatrix;

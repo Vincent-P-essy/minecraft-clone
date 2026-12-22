@@ -16,14 +16,15 @@ frame-rate numbers.
 | Lint (strict, type-checked) | `npm run lint`      | clean                |
 | Formatting                  | `npm run format`    | clean                |
 | Types (strict)              | `npm run typecheck` | clean                |
-| Unit tests                  | `npm run test`      | 389 passed, 28 files |
+| Unit tests                  | `npm run test`      | 425 passed, 30 files |
 | Production build            | `npm run build`     | succeeds             |
-| End-to-end                  | `npm run e2e`       | 47 of 47 checks pass |
+| End-to-end                  | `npm run e2e`       | 52 of 52 checks pass |
 
 ## End-to-end scenarios (`scripts/visual-check.mjs`)
 
 Each scenario runs in a fresh browser context against the production
-build.
+build. `--only <names>` runs a few of them, so they can be split across
+processes.
 
 1. **Desktop, pointer lock** — the world generates and meshes; the player
    stands on solid ground; the title menu is shown; the frame has real
@@ -48,9 +49,13 @@ build.
 5. **Phone (touch only)** — touch is detected and gets lighter defaults;
    play starts; the on-screen controls appear; the joystick moves; a tap
    breaks; the fly, inventory and pause buttons work.
-6. **Offline** — the service worker installs and takes control; with the
+6. **Animals** — some settle around the player; aiming at one names it and
+   offers to pet it; a click pets it, unlocks its journal entry and breaks
+   nothing behind it; it then follows the player. The same by a tap on a
+   touchscreen.
+7. **Offline** — the service worker installs and takes control; with the
    network disabled, a reload still boots the game and builds the world.
-7. No console errors across all of the above.
+8. No console errors across all of the above.
 
 ## Shells
 
@@ -72,6 +77,10 @@ build.
   **not** been run.
 
 ## Looked at, not asserted
+
+The animals' models, shadows, hearts and night glow were checked by eye in
+staged screenshots, on the low, medium and high tiers. Their calls were not
+listened to.
 
 Rain, snow, the overcast sky and the held block were checked by eye in
 staged screenshots (`scripts/screenshot.mjs`, and `window.__mc.setWeather`

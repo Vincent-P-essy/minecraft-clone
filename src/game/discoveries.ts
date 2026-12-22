@@ -1,3 +1,4 @@
+import type { CreatureSpecies } from "./creatures";
 import { BlockId } from "../world/blocks";
 import { Biome } from "../world/terrain";
 
@@ -8,6 +9,7 @@ import { Biome } from "../world/terrain";
 
 export type DiscoveryId =
   | `biome-${number}`
+  | `friend-${CreatureSpecies}`
   | "first-dig"
   | "first-build"
   | "builder"
@@ -51,6 +53,14 @@ export const DISCOVERIES: readonly Discovery[] = [
     id: `biome-${biome}` as DiscoveryId,
     icon: BIOME_ICONS[biome] ?? "🧭",
   })),
+  { id: "friend-rabbit", icon: "🐇" },
+  { id: "friend-deer", icon: "🦌" },
+  { id: "friend-fox", icon: "🦊" },
+  { id: "friend-duck", icon: "🦆" },
+  { id: "friend-tortoise", icon: "🐢" },
+  { id: "friend-penguin", icon: "🐧" },
+  { id: "friend-ibex", icon: "🐐" },
+  { id: "friend-lumi", icon: "✨" },
   { id: "first-dig", icon: "⛏️" },
   { id: "first-build", icon: "🧱" },
   { id: "builder", icon: "🏠" },
@@ -144,6 +154,13 @@ export class Journal {
     if (this.placed >= 50) this.unlock("builder", out);
     if (this.placed >= 500) this.unlock("architect", out);
     if (block === BlockId.LANTERN) this.unlock("light", out);
+    return out;
+  }
+
+  /** The player petted an animal. */
+  befriended(species: CreatureSpecies): DiscoveryId[] {
+    const out: DiscoveryId[] = [];
+    this.unlock(`friend-${species}`, out);
     return out;
   }
 

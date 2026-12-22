@@ -92,7 +92,7 @@ dans `mobile/android/app/build.gradle`.
 - Icône 512 : `store/play/icon-512.png`. Image de présentation :
   `store/play/feature-graphic-1024x500.png`.
 - Captures : au moins deux, 16:9. Celles de `docs/screenshots/`
-  conviennent (`hero-dusk`, `night-lanterns`, `vista`, `forest`, `rain`,
+  conviennent (`animals`, `lumi-night`, `hero-dusk`, `night-lanterns`, `vista`, `forest`, `rain`,
   `snow`, `cave-crystals`). Pour en refaire :
   `node scripts/screenshot.mjs` (voir l'en-tête du script).
 - Catégorie : Jeux → Simulation (ou Aventure).

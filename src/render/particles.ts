@@ -31,8 +31,15 @@ const FRAGMENT = /* glsl */ `
   varying vec4 vColor;
   void main() {
     vec2 p = gl_PointCoord - 0.5;
-    // alpha > 1 marks a glowing particle: soft, round and unlit.
-    if (vColor.a > 1.0) {
+    if (vColor.a < 0.0) {
+      // alpha < 0 marks a heart: a 7x6 pixel stamp, unlit, and the same
+      // brightness on screen at noon and at midnight.
+      const int ROWS[6] = int[6](54, 127, 127, 62, 28, 8);
+      ivec2 cell = ivec2(floor(gl_PointCoord * 8.0));
+      if (cell.x > 6 || cell.y > 5 || ((ROWS[cell.y] >> cell.x) & 1) == 0) discard;
+      gl_FragColor = outputColor(vColor.rgb * 0.8 / max(uExposure, 0.01), -vColor.a);
+    } else if (vColor.a > 1.0) {
+      // alpha > 1 marks a glowing particle: soft, round and unlit.
       float d = length(p) * 2.0;
       float glow = exp(-d * d * 4.0);
       if (glow < 0.02) discard;
@@ -75,7 +82,8 @@ export class Particles {
   private readonly velocity = new Float32Array(CAPACITY * 3);
   private readonly life = new Float32Array(CAPACITY);
   private readonly maxLife = new Float32Array(CAPACITY);
-  /** 0 = debris (falls, fades), 1 = firefly (wanders, pulses). */
+  /** 0 = debris (falls, fades), 1 = firefly (wanders, pulses), 2 = heart
+   * (floats up, fades). */
   private readonly kind = new Uint8Array(CAPACITY);
   private readonly phase = new Float32Array(CAPACITY);
   private readonly blockColors: Map<BlockId, [number, number, number]>;
@@ -120,7 +128,7 @@ export class Particles {
     for (let tries = 0; tries < CAPACITY; tries++) {
       const i = this.cursor;
       this.cursor = (this.cursor + 1) % CAPACITY;
-      if ((this.life[i] ?? 0) <= 0 || this.kind[i] === 0) return i;
+      if ((this.life[i] ?? 0) <= 0 || this.kind[i] !== 1) return i;
     }
     return this.cursor;
   }
@@ -195,6 +203,26 @@ export class Particles {
     }
   }
 
+  /** Hearts over an animal that has just been petted. */
+  hearts(x: number, y: number, z: number): void {
+    const r = this.rng;
+    for (let n = 0; n < 7; n++) {
+      this.emit(
+        x + (r() - 0.5) * 0.7,
+        y + r() * 0.35,
+        z + (r() - 0.5) * 0.7,
+        (r() - 0.5) * 0.3,
+        0.55 + r() * 0.5,
+        (r() - 0.5) * 0.3,
+        [1, 0.16 + r() * 0.12, 0.3],
+        -1,
+        0.15 + r() * 0.09,
+        1 + r() * 0.6,
+        2,
+      );
+    }
+  }
+
   /** Keeps a few fireflies drifting near the player while it's dark and
    * they're out in the open. `groundY` is the terrain height nearby. */
   private tendFireflies(x: number, z: number, groundY: (x: number, z: number) => number): void {
@@ -262,6 +290,12 @@ export class Particles {
         const dz = (this.position[p + 2] ?? 0) - player.z;
         if (night < 0.4 || dx * dx + dz * dz > 40 * 40) life = Math.min(life, 0.5);
         if (life <= 0) this.fireflies--;
+      } else if (this.kind[i] === 2) {
+        const drift = Math.sin(this.clock * 3 + (this.phase[i] ?? 0)) * 0.25;
+        this.position[p] = (this.position[p] ?? 0) + ((this.velocity[p] ?? 0) + drift) * dt;
+        this.position[p + 1] = (this.position[p + 1] ?? 0) + (this.velocity[p + 1] ?? 0) * dt;
+        this.position[p + 2] = (this.position[p + 2] ?? 0) + (this.velocity[p + 2] ?? 0) * dt;
+        this.color[i * 4 + 3] = -Math.min(1, Math.max(0.02, life * 2.5));
       } else {
         this.velocity[p + 1] = (this.velocity[p + 1] ?? 0) - 16 * dt;
         this.position[p] = (this.position[p] ?? 0) + (this.velocity[p] ?? 0) * dt;

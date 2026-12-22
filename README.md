@@ -14,12 +14,13 @@
 
 ![A lantern-lit cabin at dusk, the sea behind it](docs/screenshots/hero-dusk.jpg)
 
-|                                                                                   |                                                                          |
-| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| ![The same cabin at night, lanterns glowing](docs/screenshots/night-lanterns.jpg) | ![A snow-capped mountain over a pine forest](docs/screenshots/vista.jpg) |
-| ![Sunlight through a forest canopy](docs/screenshots/forest.jpg)                  | ![Sunset over a river mouth](docs/screenshots/sunset-shore.jpg)          |
-| ![Rain in the forest, dry under the trees](docs/screenshots/rain.jpg)             | ![Snow falling on the tundra](docs/screenshots/snow.jpg)                 |
-| ![Lumen crystals lighting a cave](docs/screenshots/cave-crystals.jpg)             | ![The game on a phone, with touch controls](docs/screenshots/mobile.jpg) |
+|                                                                                            |                                                                                 |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| ![The same cabin at night, lanterns glowing](docs/screenshots/night-lanterns.jpg)          | ![A snow-capped mountain over a pine forest](docs/screenshots/vista.jpg)        |
+| ![Sunlight through a forest canopy](docs/screenshots/forest.jpg)                           | ![Sunset over a river mouth](docs/screenshots/sunset-shore.jpg)                 |
+| ![Rain in the forest, dry under the trees](docs/screenshots/rain.jpg)                      | ![Snow falling on the tundra](docs/screenshots/snow.jpg)                        |
+| ![Deer, rabbits, a fox and a tortoise in an autumn clearing](docs/screenshots/animals.jpg) | ![Lumis, the little lantern-bearers, at night](docs/screenshots/lumi-night.jpg) |
+| ![Lumen crystals lighting a cave](docs/screenshots/cave-crystals.jpg)                      | ![The game on a phone, with touch controls](docs/screenshots/mobile.jpg)        |
 
 _All captured from the production build by `scripts/screenshot.mjs`, in
 software WebGL — a real GPU draws the same frames, just faster._
@@ -32,6 +33,7 @@ software WebGL — a real GPU draws the same frames, just faster._
 | Fly                  | double-tap `Space` or `F` · `Space` up · `C` down  | X (or A twice) · A up · B down | wing button · jump up · descend button |
 | Look                 | mouse (pointer lock)                               | right stick                    | drag the right half of the screen      |
 | Break / place / pick | left click (hold to repeat) / right / middle click | RT / LT (hold to repeat)       | tap to break · place button            |
+| Pet an animal        | click it                                           | RT / LT                        | tap                                    |
 | Choose a block       | `1`-`9` or scroll · `E` opens all 32 blocks        | LB / RB · Y opens all blocks   | tap a slot · grid button               |
 | Pause                | `Esc`                                              | Start                          | pause button                           |
 | Photo mode           | `F1` hides the HUD · `F2` saves a PNG · `F3` stats |                                |                                        |
@@ -57,8 +59,8 @@ or your choice in the settings.
   into glass, a crystal and planks into a lantern. No enemies, no hunger,
   nothing to lose.
 
-Both modes keep a **journal** of 28 discoveries — every biome, the first
-dig, a lumen crystal, a night under the stars, a thunderstorm — announced
+Both modes keep a **journal** of 36 discoveries — every biome, every kind of
+animal befriended, the first dig, a lumen crystal, a night under the stars, a thunderstorm — announced
 as they happen. The mode is switched per world from the Worlds menu.
 
 ## What's in the world
@@ -70,6 +72,11 @@ as they happen. The mode is switched per world from the Worlds menu.
 - **Underground**: caverns linked by winding tunnels, coal and gold veins,
   lumen crystals in cavern walls and glowing mushrooms on their floors —
   caves are lit from within before you bring a single lantern.
+- **Animals**: rabbits, deer, foxes, ducks, tortoises, penguins and ibex,
+  each in its own biomes, and lumis — small lantern-bearers that only come
+  out at night. They wander, graze, swim, sleep after dark and look up when
+  you come near. Pet one and it follows you for a while. Nothing can hurt
+  them, and they can't hurt you.
 - **Weather**: fronts drift through over minutes — the sky closes over,
   the light flattens, and a strong front brings rain (snow in the cold
   biomes), wet ground, lightning and thunder. Rain stays outdoors: it
@@ -136,6 +143,12 @@ flowchart LR
   32×32 map of roof heights around the player — addressed by world
   position, so it stays valid as you walk, and refreshed a strip per
   frame — lets each drop hide below whatever is overhead.
+- **A herd is one draw call.** Each species is one instanced mesh whose
+  joints turn in the vertex shader from a dozen numbers per animal, and it
+  casts into the same shadow map as the terrain. The simulation behind it
+  (`src/game/creatures.ts`) knows nothing about rendering, so its rules —
+  climb a step, refuse a cliff, never spawn on something built — are unit
+  tests.
 - **Zero art, zero audio files.** 41 textures are painted in code from a
   seeded PRNG (the hotbar icons are little isometric cubes rendered from
   them). Every sound — footsteps per material, digging, splashes, wind,
@@ -175,11 +188,11 @@ non-technical checklist.
 ```sh
 npm ci
 npm run dev          # local dev server
-npm run check        # lint, format, types, 389 offline tests
+npm run check        # lint, format, types, 425 offline tests
 npm run build        # production bundle
 
 npm run build && npx vite preview --port 4173 &
-npm run e2e          # 47 end-to-end checks in headless Chromium
+npm run e2e          # 52 end-to-end checks in headless Chromium
 node scripts/screenshot.mjs   # regenerate the README gallery
 ```
 
@@ -197,7 +210,8 @@ Each scenario gets its own browser context, like a different player on a
 different device: mouse and keyboard with pointer lock, pointer lock
 refused (drag-look fallback), no WebGL at all (CPU raycaster), a phone
 with only a touchscreen, every graphics tier compiling and rendering, the
-French interface, Adventure mode (digging, crafting, the journal),
+French interface, Adventure mode (digging, crafting, the journal), animals
+(settling in, petting by mouse and by touch, following),
 inventory, flight, settings and saves surviving a reload, and the service
 worker booting the game with the network cut. What was verified, and where
 it wasn't possible to verify, is recorded in
@@ -206,7 +220,9 @@ it wasn't possible to verify, is recorded in
 ## Limits
 
 - Adventure mode is deliberately gentle: no enemies, health, hunger or
-  tools. There are no creatures and no multiplayer.
+  tools. There is no multiplayer.
+- Animals live around the player and aren't saved: one you befriended goes
+  its own way once you leave. The CPU fallback renderer doesn't show any.
 - Water is still: it has depth, reflections and swimming, but breaking a
   dam doesn't flood anything.
 - Block light is one channel, so a cyan crystal and an amber lantern cast

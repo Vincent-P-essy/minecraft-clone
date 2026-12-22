@@ -143,6 +143,7 @@ canvas {
 #app.hud-hidden #crosshair,
 #app.hud-hidden #hotbar,
 #app.hud-hidden #toast,
+#app.hud-hidden #hint,
 #app.hud-hidden #fps,
 #app.hud-hidden .touch-buttons,
 #app.hud-hidden .touch-top {
@@ -178,7 +179,6 @@ canvas {
   font-size: 14px;
   font-weight: 600;
   letter-spacing: 0.02em;
-  text-transform: capitalize;
   background: var(--glass);
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -193,6 +193,28 @@ canvas {
 #toast.visible {
   opacity: 1;
   transform: translate(-50%, 0);
+}
+
+#hint {
+  position: fixed;
+  left: 50%;
+  top: calc(50% + 26px);
+  transform: translateX(-50%);
+  padding: 4px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+  z-index: 5;
+}
+
+#hint.visible {
+  opacity: 1;
 }
 
 #fps {

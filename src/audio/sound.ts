@@ -1,3 +1,4 @@
+import type { CreatureSpecies } from "../game/creatures";
 import { BlockId } from "../world/blocks";
 
 /** Every sound in the game, synthesized on the fly with the Web Audio API:
@@ -55,6 +56,60 @@ const VOICES: Record<SoundMaterial, Voice> = {
   leaf: { frequency: 3800, q: 0.7, duration: 0.14, gain: 0.26 },
   glass: { frequency: 4600, q: 5, duration: 0.2, gain: 0.34 },
   snow: { frequency: 1100, q: 0.5, duration: 0.18, gain: 0.34 },
+};
+
+/** What each animal says: a few short glides, [pitch, seconds, glide]. */
+const CALLS: Record<
+  CreatureSpecies,
+  { readonly type: OscillatorType; readonly notes: readonly (readonly [number, number, number])[] }
+> = {
+  rabbit: {
+    type: "sine",
+    notes: [
+      [1250, 0.07, 1.25],
+      [1420, 0.08, 1.15],
+    ],
+  },
+  deer: { type: "triangle", notes: [[430, 0.3, 0.78]] },
+  fox: {
+    type: "triangle",
+    notes: [
+      [720, 0.1, 1.35],
+      [860, 0.16, 0.7],
+    ],
+  },
+  duck: {
+    type: "sawtooth",
+    notes: [
+      [420, 0.1, 0.72],
+      [400, 0.1, 0.72],
+      [380, 0.13, 0.68],
+    ],
+  },
+  tortoise: { type: "sine", notes: [[260, 0.28, 0.8]] },
+  penguin: {
+    type: "sawtooth",
+    notes: [
+      [560, 0.12, 1.3],
+      [640, 0.2, 0.75],
+    ],
+  },
+  ibex: {
+    type: "sawtooth",
+    notes: [
+      [330, 0.09, 0.96],
+      [340, 0.09, 0.96],
+      [325, 0.2, 0.9],
+    ],
+  },
+  lumi: {
+    type: "sine",
+    notes: [
+      [1180, 0.16, 1.06],
+      [1480, 0.16, 1.06],
+      [1770, 0.3, 1.03],
+    ],
+  },
 };
 
 export interface Ambience {
@@ -242,6 +297,19 @@ export class SoundEngine {
     this.burst(rumble, 1, 1, 0.25);
     this.burst({ frequency: 60, q: 0.6, duration: 3.4, gain: 0.8 }, 1, 0.8, 0.5);
     this.burst({ frequency: 700, q: 0.4, duration: 0.5, gain: 0.5 }, 1, 0.6, 0.22);
+  }
+
+  /** An animal's call. `level` is 0..1: how near it is. */
+  creature(species: CreatureSpecies, level: number): void {
+    const { type, notes } = CALLS[species];
+    const pitch = 0.94 + Math.random() * 0.12;
+    // Buzzy waves carry much further than pure ones: even them out.
+    const gain = (type === "sawtooth" ? 0.022 : 0.07) * level;
+    let delay = 0;
+    for (const [frequency, duration, glide] of notes) {
+      this.tone(frequency * pitch, duration, gain, type, glide, delay);
+      delay += duration * 0.9;
+    }
   }
 
   /** A small rising chime for a new journal entry. */

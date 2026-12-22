@@ -240,7 +240,7 @@ export class TouchControls {
         lastY: e.clientY,
         startX: e.clientX,
         startY: e.clientY,
-        startTime: performance.now(),
+        startTime: e.timeStamp,
       });
     }
   };
@@ -277,7 +277,9 @@ export class TouchControls {
       this.emit();
     } else {
       const moved = Math.hypot(e.clientX - touch.startX, e.clientY - touch.startY);
-      const elapsed = performance.now() - touch.startTime;
+      // When the finger moved, not when the frame got round to it: a slow
+      // phone must not lose taps.
+      const elapsed = e.timeStamp - touch.startTime;
       if (moved <= TAP_MAX_MOVE && elapsed <= TAP_MAX_MS && this.handlers.isActive()) {
         this.handlers.onBreak();
       }

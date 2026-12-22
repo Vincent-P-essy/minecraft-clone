@@ -60,6 +60,9 @@ export class BlockInteraction {
   digSeconds: ((block: BlockId) => number) | undefined;
   /** Adventure mode: whether the player actually has this block to place. */
   canPlace: ((block: BlockId) => boolean) | undefined;
+  /** Asked first whenever the player acts on what's under the crosshair:
+   * returning true means something else took it (an animal was petted). */
+  intercept: (() => boolean) | undefined;
   /** Fired a few times a second while digging, for the tapping sound. */
   onDigTick: ((block: BlockId) => void) | undefined;
 
@@ -101,6 +104,8 @@ export class BlockInteraction {
           e.preventDefault();
           return;
         }
+        // One press, one pat: holding on doesn't go through to the blocks.
+        if ((e.button === 0 || e.button === 2) && this.intercept?.()) return;
         if (e.button === 0 && this.digSeconds) {
           // Timed digging: the button is held, update() does the rest.
           this.holding = true;
@@ -127,7 +132,7 @@ export class BlockInteraction {
       // Drag-look mode: left press might be a look-drag or a break-tap —
       // decide on release. Right click places immediately.
       if (e.button === 0) {
-        this.tapStart = { time: performance.now(), x: e.clientX, y: e.clientY };
+        this.tapStart = { time: e.timeStamp, x: e.clientX, y: e.clientY };
       } else if (e.button === 2) {
         this.placeTargetedBlock();
       }
@@ -142,7 +147,7 @@ export class BlockInteraction {
       if (!this.controller.isActive || this.controller.isLocked || !this.enabled) return;
       if (e.button === 0 && this.tapStart) {
         const moved = Math.hypot(e.clientX - this.tapStart.x, e.clientY - this.tapStart.y);
-        const elapsed = performance.now() - this.tapStart.time;
+        const elapsed = e.timeStamp - this.tapStart.time;
         if (moved <= TAP_MAX_MOVE && elapsed <= TAP_MS) this.breakTargetedBlock();
         this.tapStart = undefined;
       }
@@ -258,6 +263,7 @@ export class BlockInteraction {
    * keeps up) a dig that finishes by itself; otherwise the block goes at
    * once. */
   breakTargetedBlock(): void {
+    if (this.intercept?.()) return;
     if (this.digSeconds) {
       this.beginDig(true);
       return;
@@ -281,6 +287,7 @@ export class BlockInteraction {
   /** Place the hotbar's block against the targeted face. Public for the
    * touch controls (place button). */
   placeTargetedBlock(): void {
+    if (this.intercept?.()) return;
     const hit = this.raycastFromCamera();
     if (!hit) return;
     const block = this.selection.selectedBlock;

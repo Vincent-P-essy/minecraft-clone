@@ -118,7 +118,7 @@ export class PlayerController {
   private external: ExternalInput | null = null;
 
   private flying = false;
-  private lastJumpTap = 0;
+  private lastJumpTap = -Infinity;
   private jumpWasDown = false;
   private smoothForward = 0;
   private smoothRight = 0;
@@ -232,7 +232,7 @@ export class PlayerController {
       }
       if (this.controlMode !== "idle" && !e.repeat) {
         if (e.code === "KeyF") this.toggleFlight();
-        if (e.code === "Space") this.registerJumpTap();
+        if (e.code === "Space") this.registerJumpTap(e.timeStamp);
       }
       this.pressed.add(e.code);
       // The page must not scroll or focus-hop while playing.
@@ -256,12 +256,13 @@ export class PlayerController {
     });
   }
 
-  /** Two quick presses of jump toggle flight, like every creative mode. */
-  private registerJumpTap(): void {
-    const now = performance.now();
+  /** Two quick presses of jump toggle flight, like every creative mode.
+   * `now` is when the key went down, not when the game got round to it: on
+   * a slow device a long frame between the two would hide the double tap. */
+  private registerJumpTap(now = performance.now()): void {
     if (now - this.lastJumpTap < DOUBLE_TAP_MS) {
       this.toggleFlight();
-      this.lastJumpTap = 0;
+      this.lastJumpTap = -Infinity;
     } else {
       this.lastJumpTap = now;
     }

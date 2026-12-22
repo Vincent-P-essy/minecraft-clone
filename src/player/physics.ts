@@ -28,12 +28,20 @@ export const SPRINT_MULTIPLIER = 1.6;
 const COLLISION_EPSILON = 1e-4;
 const BISECTION_ITERATIONS = 16;
 
-/** The player's bounding box for a given feet position (bottom-center). */
-export function aabbFromFeetPosition(pos: Vec3): AABB {
-  const half = PLAYER_WIDTH / 2;
+/** The size of anything that walks around: a square footprint and a height. */
+export interface Body {
+  readonly width: number;
+  readonly height: number;
+}
+
+export const PLAYER_BODY: Body = { width: PLAYER_WIDTH, height: PLAYER_HEIGHT };
+
+/** The bounding box for a given feet position (bottom-center). */
+export function aabbFromFeetPosition(pos: Vec3, body: Body = PLAYER_BODY): AABB {
+  const half = body.width / 2;
   return {
     min: { x: pos.x - half, y: pos.y, z: pos.z - half },
-    max: { x: pos.x + half, y: pos.y + PLAYER_HEIGHT, z: pos.z + half },
+    max: { x: pos.x + half, y: pos.y + body.height, z: pos.z + half },
   };
 }
 
@@ -76,11 +84,12 @@ function resolveAxis(
   axis: "x" | "y" | "z",
   delta: number,
   isSolid: SolidQuery,
+  body: Body,
 ): number {
   if (delta === 0) return base[axis];
 
   const at = (d: number): boolean =>
-    aabbIntersectsSolid(aabbFromFeetPosition({ ...base, [axis]: base[axis] + d }), isSolid);
+    aabbIntersectsSolid(aabbFromFeetPosition({ ...base, [axis]: base[axis] + d }, body), isSolid);
 
   if (!at(delta)) return base[axis] + delta;
 
@@ -103,7 +112,7 @@ export interface MoveResult {
   readonly onGround: boolean;
 }
 
-/** Displaces the player by (dx, dy, dz), resolving one axis at a time so a
+/** Displaces a body (the player's, by default) by (dx, dy, dz), resolving one axis at a time so a
  * diagonal move into a corner slides along the wall instead of tunneling
  * through it or getting stuck. */
 export function moveAndCollide(
@@ -113,6 +122,7 @@ export function moveAndCollide(
   dy: number,
   dz: number,
   isSolid: SolidQuery,
+  body: Body = PLAYER_BODY,
 ): MoveResult {
   let cur: Vec3 = position;
   let vx = velocity.x;
@@ -120,15 +130,15 @@ export function moveAndCollide(
   let vz = velocity.z;
   let onGround = false;
 
-  const nx = resolveAxis(cur, "x", dx, isSolid);
+  const nx = resolveAxis(cur, "x", dx, isSolid, body);
   if (Math.abs(nx - (cur.x + dx)) > COLLISION_EPSILON) vx = 0;
   cur = { ...cur, x: nx };
 
-  const nz = resolveAxis(cur, "z", dz, isSolid);
+  const nz = resolveAxis(cur, "z", dz, isSolid, body);
   if (Math.abs(nz - (cur.z + dz)) > COLLISION_EPSILON) vz = 0;
   cur = { ...cur, z: nz };
 
-  const ny = resolveAxis(cur, "y", dy, isSolid);
+  const ny = resolveAxis(cur, "y", dy, isSolid, body);
   if (Math.abs(ny - (cur.y + dy)) > COLLISION_EPSILON) {
     vy = 0;
     if (dy < 0) onGround = true;

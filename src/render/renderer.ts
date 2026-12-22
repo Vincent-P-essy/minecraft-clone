@@ -236,6 +236,11 @@ export class WorldRenderer {
     return this.hdrCapable;
   }
 
+  /** Whether the current tier draws a shadow map. */
+  get hasShadows(): boolean {
+    return this.profile.shadowSize > 0;
+  }
+
   private get direct(): boolean {
     return !this.profile.post || !this.hdrCapable;
   }

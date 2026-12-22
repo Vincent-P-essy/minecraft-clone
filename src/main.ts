@@ -2,12 +2,21 @@ import "./style.css";
 import * as THREE from "three";
 import { SoundEngine } from "./audio/sound";
 import { GAME_NAME } from "./branding";
+import {
+  type Creature,
+  CREATURE_SPECIES,
+  Creatures,
+  type CreatureSpecies,
+  NIGHT_GUESTS,
+  SPECIES,
+} from "./game/creatures";
 import { type DiscoveryId, Journal } from "./game/discoveries";
 import { Bag, craft, digSeconds, dropFor } from "./game/items";
 import { createTranslator, resolveLocale, type Translator } from "./i18n";
 import { GamepadInput } from "./input/gamepad";
 import { ChunkMeshManager } from "./render/chunk-mesh-manager";
 import { CpuRenderer } from "./render/cpu-renderer";
+import { CreatureRenderer } from "./render/creature-renderer";
 import { environmentAt } from "./render/environment";
 import { HeldBlock } from "./render/held-block";
 import { Particles } from "./render/particles";
@@ -19,6 +28,7 @@ import { applyWeather, type Weather, weatherAt } from "./render/weather";
 import { PlayerController } from "./player/controller";
 import { BlockInteraction } from "./player/interaction";
 import { aabbFromFeetPosition, aabbIntersectsSolid } from "./player/physics";
+import { raycastVoxels } from "./player/raycast";
 import { defaultSettings, type Settings, SettingsStore } from "./settings";
 import { Hotbar, sanitizeHotbar } from "./ui/hotbar";
 import { Hud } from "./ui/hud";
@@ -26,8 +36,9 @@ import { Inventory } from "./ui/inventory";
 import { Menu } from "./ui/menu";
 import { isTouchDevice, TouchControls } from "./ui/touch-controls";
 import { BLOCKS, BlockId, isSolid } from "./world/blocks";
-import { CHUNK_HEIGHT } from "./world/coords";
+import { CHUNK_HEIGHT, CHUNK_SIZE, worldToChunk } from "./world/coords";
 import { EditStore } from "./world/edit-store";
+import { mulberry32 } from "./world/rng";
 import { loadPlayerSave, storePlayerSave } from "./world/player-save";
 import { findPleasantSpawn } from "./world/spawn";
 import {
@@ -44,6 +55,7 @@ const LAST_SEED_KEY = "voxel-world:last-seed";
 const STREAM_RADIUS_CPU = 4;
 const WARMUP_RADIUS_CHUNKS = 2;
 const SAVE_INTERVAL_MS = 4000;
+const PET_REACH = 4.5;
 
 // Debug handle for the end-to-end harness (scripts/visual-check.mjs): lets
 // an automated browser assert on game state instead of guessing from
@@ -81,6 +93,19 @@ declare global {
       give: (block: number, amount: number) => void;
       discoveries: () => string[];
       digging: () => number;
+      /** The animals around, nearest first. */
+      creatures: () => {
+        id: number;
+        species: string;
+        x: number;
+        y: number;
+        z: number;
+        mood: string;
+        distance: number;
+      }[];
+      /** Stages an animal for tests and screenshots. */
+      addCreature: (species: string, x: number, z: number, facing?: number) => boolean;
+      clearCreatures: () => void;
       settings: () => Record<string, string | number | boolean>;
       /** Forces the weather (overcast, rain in 0..1); null returns to the forecast. */
       setWeather: (overcast: number | null, rain?: number) => void;
@@ -181,6 +206,8 @@ function boot(): void {
   let particles: Particles | null = null;
   let heldBlock: HeldBlock | null = null;
   let rain: Rain | null = null;
+  let creatures: Creatures | null = null;
+  let creatureView: CreatureRenderer | null = null;
   let highlight: THREE.LineSegments | null = null;
   let digVeil: THREE.Mesh | null = null;
   try {
@@ -203,12 +230,42 @@ function boot(): void {
     renderer.scene.add(renderer.camera);
     const hand = new HeldBlock(renderer.camera, renderer.uniforms, directOutput());
     const shower = new Rain(renderer.scene, directOutput());
+    // Fewer animals on a phone; none at all with the CPU raycaster.
+    const population = touch ? 10 : 16;
+    const animals = new Creatures(
+      {
+        getBlock: (x, y, z) => world.getBlock(x, y, z),
+        isLoaded: (x, z) => world.hasChunk(worldToChunk(x), worldToChunk(z)),
+        land: (x, z) => {
+          const column = sampleColumn(x, z);
+          return {
+            height: column.terrainHeight,
+            biome: column.biome,
+            snowy: column.isSnowy || column.frozen,
+          };
+        },
+      },
+      mulberry32((SEED ^ Date.now()) >>> 0),
+      population,
+    );
+    const herds = new CreatureRenderer(
+      renderer.scene,
+      renderer.uniforms,
+      population + NIGHT_GUESTS + 8,
+      {
+        direct: directOutput(),
+        shadows: renderer.hasShadows,
+      },
+    );
     renderer.onMaterialsChanged = () => {
+      herds.setOptions({ direct: directOutput(), shadows: renderer.hasShadows });
       meshes.setMaterials({ terrain: renderer.terrainMaterial, water: renderer.waterMaterial });
       sparks.setDirect(directOutput());
       hand.setDirect(directOutput());
       shower.setDirect(directOutput());
     };
+    creatures = animals;
+    creatureView = herds;
     heldBlock = hand;
     rain = shower;
     highlight = new THREE.LineSegments(
@@ -350,6 +407,38 @@ function boot(): void {
       celebrate(journal.built(edit.id));
     }
   };
+
+  // ---- animals ----
+  const look = new THREE.Vector3();
+  /** The animal under the crosshair, unless there's a wall in between. */
+  const targetedCreature = (): Creature | null => {
+    if (!creatures) return null;
+    camera.getWorldDirection(look);
+    const wall = raycastVoxels(camera.position, look, PET_REACH, (x, y, z) =>
+      isSolid(world.getBlock(x, y, z)),
+    );
+    return creatures.pick(camera.position, look, wall?.distance ?? PET_REACH);
+  };
+  interaction.intercept = () => {
+    const creature = targetedCreature();
+    if (!creature) return false;
+    if (creatures?.pet(creature)) {
+      heldBlock?.use();
+      sound.creature(creature.species, 1);
+      const top = creature.y + SPECIES[creature.species].body.height * creature.size;
+      particles?.hearts(creature.x, top, creature.z);
+      celebrate(journal.befriended(creature.species));
+    }
+    return true;
+  };
+  if (creatures) {
+    creatures.onCall = (creature) => {
+      const p = player.position;
+      const distance = Math.hypot(creature.x - p.x, creature.y - p.y, creature.z - p.z);
+      if (player.isActive && distance < 22)
+        sound.creature(creature.species, 0.6 * (1 - distance / 22));
+    };
+  }
   interaction.onDigTick = (block) => {
     sound.step(block);
   };
@@ -711,6 +800,39 @@ function boot(): void {
     },
     discoveries: () => journal.toJSON().found,
     digging: () => interaction.digProgress?.fraction ?? 0,
+    creatures: () => {
+      const p = player.position;
+      return (creatures?.list ?? [])
+        .filter((c) => !c.leaving)
+        .map(({ id, species, x, y, z, mood }) => ({
+          id,
+          species,
+          x,
+          y,
+          z,
+          mood,
+          distance: Math.hypot(x - p.x, y - p.y, z - p.z),
+        }))
+        .sort((a, b) => a.distance - b.distance);
+    },
+    addCreature: (species, x, z, facing) => {
+      const known = CREATURE_SPECIES.find((s): s is CreatureSpecies => s === species);
+      if (!known || !creatures) return false;
+      const y = creatures.floorAt(known, Math.floor(x), Math.floor(z));
+      if (y === null) return false;
+      const { isSnowy, frozen } = sampleColumn(Math.floor(x), Math.floor(z));
+      const creature = creatures.add(known, x, y, z, isSnowy || frozen);
+      if (facing !== undefined) {
+        // Holds the pose for the camera.
+        creature.yaw = facing;
+        creature.heading = facing;
+        creature.timer = 1e9;
+      }
+      return true;
+    },
+    clearCreatures: () => {
+      creatures?.list.splice(0);
+    },
     settings: () => ({ ...settings.values }),
     setWeather: (overcast, amount = 0) => {
       forcedWeather = overcast === null ? null : { overcast, rain: amount };
@@ -802,7 +924,14 @@ function boot(): void {
       }
     }
 
-    const hit = player.isActive && !inventory.isOpen ? interaction.raycastFromCamera() : null;
+    const aiming = player.isActive && !inventory.isOpen;
+    const animal = aiming ? targetedCreature() : null;
+    hud.setHint(
+      animal && animal.happy <= 0
+        ? t(touch ? "petHintTouch" : "petHint", { name: t.creature(animal.species) })
+        : null,
+    );
+    const hit = aiming && !animal ? interaction.raycastFromCamera() : null;
     if (highlight) {
       highlight.visible = hit !== null;
       if (hit) highlight.position.set(hit.blockX + 0.5, hit.blockY + 0.5, hit.blockZ + 0.5);
@@ -868,6 +997,16 @@ function boot(): void {
         ? `${webgl.qualityLevel} ${Math.round(webgl.renderScale * 100).toString()}%`
         : `cpu ${(cpu?.internalWidth ?? 0).toString()}p`,
     });
+
+    if (creatures && creatureView) {
+      creatures.update(dt, {
+        player: player.position,
+        yaw: camera.rotation.y,
+        night: environment.night,
+        range: Math.min(44, settings.values.viewDistance * CHUNK_SIZE - 8),
+      });
+      creatureView.update(creatures, camera.position);
+    }
 
     if (webgl) {
       const open = 1 - caveFactor;

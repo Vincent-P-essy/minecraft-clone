@@ -3,6 +3,8 @@
  * fragments (they contain <kbd> tags) and are the only strings inserted
  * as markup. */
 
+import type { CreatureSpecies } from "./game/creatures";
+
 export type Locale = "en" | "fr";
 export type LanguageSetting = "auto" | Locale;
 
@@ -66,6 +68,8 @@ const EN = {
   craftHint: "Tap a recipe to make it.",
   journalProgress: "{found} of {total} discoveries",
   discovered: "Discovery: {name}",
+  petHint: "{name} · click to pet",
+  petHintTouch: "{name} · tap to pet",
   crafted: "Made {amount} × {name}",
   fatalTitle: "{name} couldn't start",
   fatalHint:
@@ -134,6 +138,8 @@ const FR: Record<TextKey, string> = {
   craftHint: "Touchez une recette pour la fabriquer.",
   journalProgress: "{found} découvertes sur {total}",
   discovered: "Découverte : {name}",
+  petHint: "{name} · cliquez pour caresser",
+  petHintTouch: "{name} · touchez pour caresser",
   crafted: "{amount} × {name} fabriqué",
   fatalTitle: "{name} n'a pas pu démarrer",
   fatalHint:
@@ -181,6 +187,30 @@ const BLOCK_NAMES_FR: Record<string, string> = {
   clay: "argile",
 };
 
+/** Names of the animals, by species. */
+const CREATURE_NAMES: Record<Locale, Record<CreatureSpecies, string>> = {
+  en: {
+    rabbit: "rabbit",
+    deer: "deer",
+    fox: "fox",
+    duck: "duck",
+    tortoise: "tortoise",
+    penguin: "penguin",
+    ibex: "ibex",
+    lumi: "lumi",
+  },
+  fr: {
+    rabbit: "lapin",
+    deer: "cerf",
+    fox: "renard",
+    duck: "canard",
+    tortoise: "tortue",
+    penguin: "manchot",
+    ibex: "bouquetin",
+    lumi: "lumi",
+  },
+};
+
 /** Names of the journal's discoveries, by id. */
 const DISCOVERY_NAMES: Record<Locale, Record<string, string>> = {
   en: {
@@ -194,6 +224,14 @@ const DISCOVERY_NAMES: Record<Locale, Record<string, string>> = {
     "biome-7": "The tundra",
     "biome-8": "The mountains",
     "biome-9": "A snowy peak",
+    "friend-rabbit": "Befriended a rabbit",
+    "friend-deer": "Befriended a deer",
+    "friend-fox": "Befriended a fox",
+    "friend-duck": "Befriended a duck",
+    "friend-tortoise": "Befriended a tortoise",
+    "friend-penguin": "Befriended a penguin",
+    "friend-ibex": "Befriended an ibex",
+    "friend-lumi": "Befriended a lumi",
     "first-dig": "First dig",
     "first-build": "First block placed",
     builder: "Builder (50 blocks)",
@@ -224,6 +262,14 @@ const DISCOVERY_NAMES: Record<Locale, Record<string, string>> = {
     "biome-7": "La toundra",
     "biome-8": "Les montagnes",
     "biome-9": "Un sommet enneigé",
+    "friend-rabbit": "Ami avec un lapin",
+    "friend-deer": "Ami avec un cerf",
+    "friend-fox": "Ami avec un renard",
+    "friend-duck": "Ami avec un canard",
+    "friend-tortoise": "Ami avec une tortue",
+    "friend-penguin": "Ami avec un manchot",
+    "friend-ibex": "Ami avec un bouquetin",
+    "friend-lumi": "Ami avec un lumi",
     "first-dig": "Premier coup de pioche",
     "first-build": "Premier bloc posé",
     builder: "Bâtisseur (50 blocs)",
@@ -267,6 +313,8 @@ export interface Translator {
   (key: TextKey, values?: Record<string, string | number>): string;
   /** A block's display name, from its registry name. */
   block(name: string): string;
+  /** An animal's name. */
+  creature(species: CreatureSpecies): string;
   /** A journal discovery's name, from its id. */
   discovery(id: string): string;
 }
@@ -285,6 +333,7 @@ export function createTranslator(locale: Locale): Translator {
   return Object.assign(translate, {
     locale,
     block: (name: string): string => (locale === "fr" ? (BLOCK_NAMES_FR[name] ?? name) : name),
+    creature: (species: CreatureSpecies): string => CREATURE_NAMES[locale][species],
     discovery: (id: string): string => DISCOVERY_NAMES[locale][id] ?? id,
   });
 }
