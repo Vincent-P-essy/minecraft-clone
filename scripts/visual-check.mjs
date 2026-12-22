@@ -132,6 +132,28 @@ const nextFrames = (page) =>
       }),
   );
 
+/** A genuine quick tap on a touchscreen: down and up in one round trip, so
+ * the time between them stays inside the tap window (separate calls can
+ * drift past it and be correctly treated as a drag, not a tap). */
+const quickTap = (page, x, y) =>
+  page.evaluate(
+    (at) => {
+      const target = document.elementFromPoint(at.x, at.y) ?? document.body;
+      const options = {
+        pointerType: "touch",
+        pointerId: 3,
+        clientX: at.x,
+        clientY: at.y,
+        bubbles: true,
+        cancelable: true,
+        isPrimary: true,
+      };
+      target.dispatchEvent(new PointerEvent("pointerdown", options));
+      target.dispatchEvent(new PointerEvent("pointerup", options));
+    },
+    { x, y },
+  );
+
 /** Two quick presses of jump, sent back to back: waiting for the page to
  * acknowledge each one would stretch them apart when frames are slow. */
 async function doubleTapJump(page) {
@@ -742,26 +764,7 @@ try {
     await until(mobilePage, () => window.__mc.target() !== null, undefined, 8_000);
     const mobileTarget = await mobilePage.evaluate(() => window.__mc.target());
     if (mobileTarget) {
-      // A genuine quick tap: down and up in one round trip, so the in-page
-      // elapsed time stays inside the tap window (separate evaluate calls can
-      // drift past it and be correctly treated as a drag, not a tap).
-      await mobilePage.evaluate(
-        (a) => {
-          const target = document.elementFromPoint(a.x, a.y) ?? document.body;
-          const opts = {
-            pointerType: "touch",
-            pointerId: a.id,
-            clientX: a.x,
-            clientY: a.y,
-            bubbles: true,
-            cancelable: true,
-            isPrimary: true,
-          };
-          target.dispatchEvent(new PointerEvent("pointerdown", opts));
-          target.dispatchEvent(new PointerEvent("pointerup", opts));
-        },
-        { x: 300, y: 300, id: 3 },
-      );
+      await quickTap(mobilePage, 300, 300);
       await sleep(400);
       const afterTap = await mobilePage.evaluate(
         (t) => window.__mc.blockAt(t.x, t.y, t.z),
@@ -1030,7 +1033,7 @@ try {
       pocket,
       () => document.querySelector("#hint")?.classList.contains("visible") === true,
     );
-    await pocket.touchscreen.tap(600, 150);
+    await quickTap(pocket, 600, 150);
     report(
       "a tap pets an animal on touch",
       await until(pocket, () => window.__mc.discoveries().includes("friend-rabbit")),
